@@ -1,1 +1,12 @@
-﻿
+[
+  {
+    "Id": 1,
+    "Username": "Irakli",
+    "PasswordHash": "MTIzNDU2Nzg="
+  },
+  {
+    "Id": 2,
+    "Username": "Johny",
+    "PasswordHash": "Sm9obnlTZWNyZXRBZ2VudDE="
+  }
+]

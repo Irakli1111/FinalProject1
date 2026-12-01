@@ -1,0 +1,40 @@
+[
+  {
+    "CardType": "DebitCard",
+    "Id": "41dd0704-cab3-416c-9e3f-42763177551e",
+    "PIN": "1111",
+    "CardNumber": "2941071982534713",
+    "ExpirationDate": "2035-07-03",
+    "HolderName": "Irakli",
+    "Balance": 500
+  },
+  {
+    "CardType": "PlusCard",
+    "PlusPoints": 0,
+    "Id": "65ce8a59-0dfa-45c8-919a-11cf1356d75b",
+    "PIN": "1111",
+    "CardNumber": "5032987410587431",
+    "ExpirationDate": "2031-05-08",
+    "HolderName": "Irakli",
+    "Balance": 240
+  },
+  {
+    "CardType": "CreditCard",
+    "CreditLimit": 10000,
+    "Id": "a6a61666-5d78-4e19-8b6a-c2a81fec0258",
+    "PIN": "1111",
+    "CardNumber": "5028931921534074",
+    "ExpirationDate": "2029-04-07",
+    "HolderName": "Irakli",
+    "Balance": 110
+  },
+  {
+    "CardType": "DebitCard",
+    "Id": "3a4f0c3d-b1bf-4bf8-ac89-fd9c1bf448df",
+    "PIN": "1111",
+    "CardNumber": "5034981720587431",
+    "ExpirationDate": "2033-07-03",
+    "HolderName": "Irakli",
+    "Balance": 700
+  }
+]

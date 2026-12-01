@@ -8,9 +8,9 @@ internal interface AuthInterface
 
     Task<bool> UpdateAccount(string username, string newPassword);
 
-    SignIn? ReadAccountById(int id);
+    Task<SignIn?> ReadAccountById(int id);
 
-    SignIn? GetUserAccount(string username, string password);
+    Task<SignIn?> GetUserAccount(string username, string password);
 
-    SignIn? GetUserByUsername(string username);
+    Task<SignIn?> GetUserByUsername(string username);
 }

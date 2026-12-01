@@ -19,4 +19,6 @@ internal interface BankInterface
     Task<bool> Payment(Guid id, decimal amount);
 
     Task<bool> LoanRequest(Guid id, decimal amount);
+
+    Task<bool> Transfer(Guid fromCardId, Guid toCardId, decimal amount);
 }

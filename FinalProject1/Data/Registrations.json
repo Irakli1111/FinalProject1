@@ -1,0 +1,26 @@
+[
+  {
+    "Id": 1,
+    "Username": "Irakli",
+    "Email": "Irakli@gmail.com",
+    "PhoneNumber": "\u002B995803301832",
+    "ZIPCode": 108,
+    "PasswordHash": "MTIzNDU2Nzg=",
+    "Gender": 0,
+    "BirthDate": "2012-09-01",
+    "Address": "Tbilisi",
+    "Country": 56
+  },
+  {
+    "Id": 2,
+    "Username": "Johny",
+    "Email": "JohnyEnglish@gmail.com",
+    "PhoneNumber": "\u002B500384700300",
+    "ZIPCode": 178,
+    "PasswordHash": "Sm9obnlTZWNyZXRBZ2VudDE=",
+    "Gender": 0,
+    "BirthDate": "1975-08-03",
+    "Address": "New York City Anderson 12 st",
+    "Country": 162
+  }
+]
