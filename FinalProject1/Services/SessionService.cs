@@ -51,14 +51,4 @@ internal class SessionService : SessionInterface
             return false;
         }
     }
-
-    Task<bool> SessionInterface.Login(string username, string password)
-    {
-        throw new NotImplementedException();
-    }
-
-    Task<bool> SessionInterface.LogOut()
-    {
-        throw new NotImplementedException();
-    }
 }

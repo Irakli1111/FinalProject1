@@ -20,23 +20,17 @@ while (isRunning)
         case "1":
             Console.Write("Enter Username: ");
             string username = Console.ReadLine() ?? "";
-
             Console.Write("Enter Password: ");
             string password = Console.ReadLine() ?? "";
-
             bool registered = await authService.Register(username, password);
-
             Console.WriteLine(registered? "Registration Successful!" : "Registration Failed!");
-
             break;
 
         case "2":
             Console.Write("Enter Username: ");
             string loginUsername = Console.ReadLine() ?? "";
-
             Console.Write("Enter Password: ");
             string loginPassword = Console.ReadLine() ?? "";
-
             var user = authService.GetUserAccount(loginUsername, loginPassword);
 
             if (user is not null)
@@ -48,13 +42,6 @@ while (isRunning)
             break;
 
         case "3":
-            Console.Write("Enter Username: ");
-            string deleteUsername = Console.ReadLine() ?? "";
-            bool deleted = await authService.DeleteAccount(deleteUsername);
-            Console.WriteLine(deleted? "Account Deleted!" : "User Not Found!");
-            break;
-
-        case "4":
             isRunning = false;
             Console.WriteLine("Goodbye!");
             break;

@@ -14,10 +14,6 @@ internal abstract class BankCard
 
     public decimal Balance { get; set; }
 
-    public BankCard()
-    {
-        this.Id = Guid.NewGuid();
-    }
     public BankCard(string pin, string cardnumber, DateOnly expirationdate, string holdername, decimal balance)
     {
         this.PIN = pin;
@@ -49,11 +45,6 @@ internal abstract class BankCard
             this.Balance -= amount;
             return true;
         }
-        else
-        {
-            Console.WriteLine("Payment Failed!");
-        }
-        return false;
     }
     public virtual bool LoanRequest(decimal amount)
     {
@@ -62,10 +53,5 @@ internal abstract class BankCard
             this.Balance += amount;
             return true;
         }
-        else
-        {
-            Console.WriteLine("Loan Request Failed!");
-        }
-        return false;
     }
 }

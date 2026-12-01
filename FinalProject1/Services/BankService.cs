@@ -7,21 +7,16 @@ internal class BankService : BankInterface
 {
     private readonly List<BankCard> cards = new List<BankCard>();
 
-    public void AddCard(BankCard card)
+    public async Task AddCard(BankCard card)
     {
         if (card is null)
-        {
-            Console.WriteLine("Invalid Card!");
             return;
-        }
 
         cards.Add(card);
-        Console.WriteLine("Card Added Successfully!");
-    }
 
-    public bool RemoveCard(Guid id)
+    public async Task<bool> RemoveCard(Guid id)
     {
-        BankCard? card = GetCardById(id);
+        BankCard? card = await GetCardById(id);
 
         if (card is null)
         {
@@ -34,19 +29,20 @@ internal class BankService : BankInterface
         return true;
     }
 
-    public BankCard? GetCardById(Guid id)
+    public Task<BankCard?> GetCardById(Guid id)
     {
-        return cards.FirstOrDefault(c => c.Id == id);
+        BankCard? card = cards.FirstOrDefault(c => c.Id == id);
+        return Task.FromResult(card);
     }
 
-    public List<BankCard> GetAllCards()
+    public Task<List<BankCard>> GetAllCards()
     {
-        return cards;
+        return Task.FromResult(cards);
     }
 
-    public bool Deposit(Guid id, decimal amount)
+    public async Task<bool> Deposit(Guid id, decimal amount)
     {
-        BankCard? card = GetCardById(id);
+        BankCard? card = await GetCardById(id);
 
         if (card is null || amount <= 0)
         {
@@ -59,9 +55,9 @@ internal class BankService : BankInterface
         return true;
     }
 
-    public bool Withdraw(Guid id, decimal amount)
+    public async Task<bool> Withdraw(Guid id, decimal amount)
     {
-        BankCard? card = GetCardById(id);
+        BankCard? card = await GetCardById(id);
 
         if (card is null || amount <= 0 || card.Balance < amount)
         {
@@ -74,9 +70,9 @@ internal class BankService : BankInterface
         return true;
     }
 
-    public bool Payment(Guid id, decimal amount)
+    public async Task<bool> Payment(Guid id, decimal amount)
     {
-        BankCard? card = GetCardById(id);
+        BankCard? card = await GetCardById(id);
 
         if (card is null || amount <= 0)
         {
@@ -86,20 +82,13 @@ internal class BankService : BankInterface
 
         decimal previousBalance = card.Balance;
 
-        card.Payment(amount);
-
-        if (card.Balance < previousBalance)
-        {
             Console.WriteLine("Payment Successful!");
             return true;
         }
 
-        return false;
-    }
-
-    public bool LoanRequest(Guid id, decimal amount)
+    public async Task<bool> LoanRequest(Guid id, decimal amount)
     {
-        BankCard? card = GetCardById(id);
+        BankCard? card = await GetCardById(id);
 
         if (card is null || amount <= 0)
         {
@@ -110,45 +99,5 @@ internal class BankService : BankInterface
         card.LoanRequest(amount);
         Console.WriteLine("Loan Request Successful!");
         return true;
-    }
-
-    Task BankInterface.AddCard(BankCard card)
-    {
-        throw new NotImplementedException();
-    }
-
-    Task<bool> BankInterface.RemoveCard(Guid id)
-    {
-        throw new NotImplementedException();
-    }
-
-    Task<BankCard?> BankInterface.GetCardById(Guid id)
-    {
-        throw new NotImplementedException();
-    }
-
-    Task<List<BankCard>> BankInterface.GetAllCards()
-    {
-        throw new NotImplementedException();
-    }
-
-    Task<bool> BankInterface.Deposit(Guid id, decimal amount)
-    {
-        throw new NotImplementedException();
-    }
-
-    Task<bool> BankInterface.Withdraw(Guid id, decimal amount)
-    {
-        throw new NotImplementedException();
-    }
-
-    Task<bool> BankInterface.Payment(Guid id, decimal amount)
-    {
-        throw new NotImplementedException();
-    }
-
-    Task<bool> BankInterface.LoanRequest(Guid id, decimal amount)
-    {
-        throw new NotImplementedException();
     }
 }

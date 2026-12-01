@@ -1,6 +1,5 @@
 ﻿using FinalProject1.Models;
 using FinalProject1.UsersInterface;
-
 namespace FinalProject1.Services;
 
 internal class AuthService : AuthInterface
@@ -12,33 +11,6 @@ internal class AuthService : AuthInterface
     public AuthService()
     {
         users = fileService.Load();
-    }
-
-    public async Task<bool> Register(string username, string password)
-    {
-        try
-        {
-            SignIn? existingUser = users.FirstOrDefault(u => u.Username == username);
-
-            if (existingUser is not null)
-            {
-                Console.WriteLine("Username Is Already Used!");
-                return false;
-            }
-
-            SignIn newUser = new SignIn(username, GetHashPassword(password));
-
-            users.Add(newUser);
-
-            await fileService.SaveAsync(users);
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error: {ex.Message}");
-            return false;
-        }
     }
 
     public async Task<bool> DeleteAccount(string username)
