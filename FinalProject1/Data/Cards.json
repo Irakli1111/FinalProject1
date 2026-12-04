@@ -36,5 +36,25 @@
     "ExpirationDate": "2033-07-03",
     "HolderName": "Irakli",
     "Balance": 700
+  },
+  {
+    "CardType": "PlusCard",
+    "PlusPoints": 0,
+    "Id": "e40c5af0-024c-4490-8322-8068ce400363",
+    "PIN": "4021",
+    "CardNumber": "2140142909141",
+    "ExpirationDate": "2075-07-01",
+    "HolderName": "Johny",
+    "Balance": 2001
+  },
+  {
+    "CardType": "CreditCard",
+    "CreditLimit": 1000000,
+    "Id": "1c83facd-68b3-4008-b4bc-0d90cb2e6faf",
+    "PIN": "15014",
+    "CardNumber": "141401829381",
+    "ExpirationDate": "2039-06-02",
+    "HolderName": "Johny",
+    "Balance": 10
   }
 ]

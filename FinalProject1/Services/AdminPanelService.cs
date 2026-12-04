@@ -9,17 +9,21 @@ internal class AdminPanelService
     private readonly RolesService roleService;
     private readonly BankService bankService;
 
+    private readonly LoanService loanService;
+
     /// <summary>
     /// Initializes a new instance of the AdminPanelService class.
     /// </summary>
     /// <param name="authService">The authentication service used by the admin panel.</param>
     /// <param name="roleService">The roles service used to manage role operations.</param>
     /// <param name="bankService">The bank service used to manage banking operations.</param>
-    public AdminPanelService(AuthService authService,RolesService roleService,BankService bankService)
+    /// <param name="loanService">The loan service used to manage loan operations.</param>
+    public AdminPanelService(AuthService authService,RolesService roleService,BankService bankService, LoanService loanService)
     {
         this.authService = authService;
         this.roleService = roleService;
         this.bankService = bankService;
+        this.loanService = loanService;
     }
     /// <summary>
     /// Displays an interactive admin panel and handles administrative actions.
@@ -28,7 +32,7 @@ internal class AdminPanelService
     /// <param name="activeLoans">The active loans available to the panel.</param>
     /// <param name="currentAdmin">The username of the administrator using the panel.</param>
     /// <returns>A task that represents the asynchronous operation.</returns>
-    public async Task ShowAdminPanel(List<string> transactionHistory,Dictionary<Guid, decimal> activeLoans,string currentAdmin)
+    public async Task ShowAdminPanel(List<ActivityRecord> transactionHistory, string currentAdmin)
     {
 
         bool running = true;
@@ -41,7 +45,8 @@ internal class AdminPanelService
             Console.WriteLine("3. See All Bank Cards");
             Console.WriteLine("4. See Bank History");
             Console.WriteLine("5. See All Loans");
-            Console.WriteLine("6. Exit Admin Panel");
+            Console.WriteLine("6. See Reports");
+            Console.WriteLine("7. Exit Admin Panel");
 
             Console.Write("Choose: ");
             string choice = Console.ReadLine() ?? "";
@@ -65,10 +70,15 @@ internal class AdminPanelService
                     break;
 
                 case "5":
-                    ViewAllLoans(activeLoans);
+                    ViewAllLoans();
+                    await ManageLoans(currentAdmin);
                     break;
 
                 case "6":
+                    ViewReports(transactionHistory);
+                    break;
+
+                case "7":
                     running = false;
                     Console.WriteLine("Leaving Admin Panel...");
                     break;
@@ -104,6 +114,54 @@ internal class AdminPanelService
             Console.WriteLine($"Username: {user.Username}");
             Console.WriteLine($"Role: {role}");
         }
+    }
+    /// <summary>
+    /// Displays a report of activities recorded during the previous month.
+    /// </summary>
+    /// <remarks>Activities are grouped by username and date, with each date's activities ordered
+    /// chronologically.</remarks>
+    /// <param name="history">The activity records to include in the monthly report.</param>
+    public void ViewReports(List<ActivityRecord> history)
+    {
+        Console.WriteLine("\n Monthly Reports: ");
+
+        DateTime oneMonthAgo = DateTime.Now.AddMonths(-1);
+
+        var recentActivities = history
+            .Where(x => x.Date >= oneMonthAgo &&
+                        x.Date <= DateTime.Now)
+            .OrderByDescending(x => x.Date)
+            .ToList();
+
+        if (recentActivities.Count == 0)
+        {
+            Console.WriteLine("No Activities During The Last Month!");
+            return;
+        }
+
+        var groupedActivities = recentActivities
+            .GroupBy(x => x.Username);
+
+        foreach (var userGroup in groupedActivities)
+        {
+            Console.WriteLine("\n---------------------------------------");
+            Console.WriteLine($"Username: {userGroup.Key}");
+
+            foreach (var dayGroup in userGroup.GroupBy(
+                x => x.Date.Date).OrderByDescending(x => x.Key))
+            {
+                Console.WriteLine(
+                    $"\nDate: {dayGroup.Key:dd/MM/yyyy}");
+
+                foreach (var activity in dayGroup.OrderBy(x => x.Date))
+                {
+                    Console.WriteLine(
+                        $"{activity.Date:HH:mm:ss} - {activity.Action}");
+                }
+            }
+        }
+
+        Console.WriteLine("\n End Of The Report.");
     }
     /// <summary>
     /// Changes an existing user's role or returns to the previous menu.
@@ -204,7 +262,7 @@ internal class AdminPanelService
     /// </summary>
     /// <remarks>Displays a message when no transactions are available.</remarks>
     /// <param name="transactionHistory">The transaction records to display.</param>
-    public void ViewBankHistory(List<string> transactionHistory)
+    public void ViewBankHistory(List<ActivityRecord> transactionHistory)
     {
         Console.WriteLine("\n Bank History: ");
 
@@ -214,28 +272,140 @@ internal class AdminPanelService
             return;
         }
 
-        foreach (string transaction in transactionHistory)
+        foreach (ActivityRecord transaction in transactionHistory)
         {
             Console.WriteLine(transaction);
         }
     }
     /// <summary>
-    /// Displays all active loans and their remaining balances.
+    /// Displays all loan requests and their details.
     /// </summary>
-    /// <param name="activeLoans">The active loans, keyed by card ID and containing the remaining loan amount.</param>
-    public void ViewAllLoans(Dictionary<Guid, decimal> activeLoans)
+    public void ViewAllLoans()
     {
-        Console.WriteLine("\n Active Loans: ");
+        Console.WriteLine("\nAll Loans:");
 
-        if (activeLoans.Count == 0)
+        if (loanService.Loans.Count == 0)
         {
-            Console.WriteLine("No Active Loans!");
+            Console.WriteLine("No Loan Requests Found!");
             return;
         }
 
-        foreach (var loan in activeLoans)
+        foreach (Loan loan in loanService.Loans)
         {
             Console.WriteLine("--------------------------------");
+            Console.WriteLine($"Loan ID: {loan.Id}");
+            Console.WriteLine($"Username: {loan.Username}");
+            Console.WriteLine($"Card ID: {loan.CardId}");
+            Console.WriteLine($"Amount: {loan.Amount:C}");
+            Console.WriteLine($"Duration: {loan.Years} Years");
+            Console.WriteLine($"Interest: {loan.InterestRate}%");
+            Console.WriteLine($"Monthly Payment: {loan.MonthlyPayment:C}");
+            Console.WriteLine($"Total Repayment: {loan.TotalRepayment:C}");
+            Console.WriteLine($"Remaining: {loan.RemainingAmount:C}");
+            Console.WriteLine($"Status: {loan.Status}");
+            Console.WriteLine($"Requested: {loan.RequestedAt}");
+
+            if (loan.DecisionAt.HasValue)
+            {
+                Console.WriteLine($"Decision Date: {loan.DecisionAt}");
+                Console.WriteLine($"Reviewed By: {loan.ReviewedBy}");
+                Console.WriteLine($"Comment: {loan.AdminComment}");
+            }
+        }
+    }
+    /// <summary>
+    /// Displays pending loans and allows an administrator to accept, reject, or keep a loan pending.
+    /// </summary>
+    /// <param name="currentAdmin">The administrator responsible for the loan review.</param>
+    /// <returns>A task that represents the asynchronous loan management operation.</returns>
+    public async Task ManageLoans(string currentAdmin)
+    {
+        ViewAllLoans();
+
+        Console.Write("\nEnter Loan ID: ");
+
+        if (!Guid.TryParse(Console.ReadLine(), out Guid id))
+        {
+            Console.WriteLine("Invalid Loan ID!");
+            return;
+        }
+
+        Loan? loan = loanService.Loans.FirstOrDefault(l => l.Id == id);
+
+        if (loan is null)
+        {
+            Console.WriteLine("Loan Not Found!");
+            return;
+        }
+
+        if (loan.Status != LoanStatus.Pending)
+        {
+            Console.WriteLine("This Loan Has Already Been Reviewed!");
+            return;
+        }
+
+        Console.WriteLine("\n1. Accept Loan");
+        Console.WriteLine("2. Reject Loan");
+        Console.WriteLine("3. Keep Pending");
+
+        Console.Write("Choose: ");
+        string choice = Console.ReadLine() ?? "";
+
+        Console.Write("Admin Comment: ");
+        string comment = Console.ReadLine() ?? "";
+
+        switch (choice)
+        {
+            case "1":
+                {
+                    bool funded = await bankService.LoanRequest(
+                        loan.CardId,
+                        loan.Amount);
+
+                    if (!funded)
+                    {
+                        Console.WriteLine("Loan Funding Failed!");
+                        return;
+                    }
+
+                    bool accepted = loanService.ApproveLoan(
+                        loan.Id,
+                        currentAdmin,
+                        comment);
+
+                    if (accepted)
+                    {
+                        Console.WriteLine("Loan Accepted Successfully!");
+                    }
+
+                    break;
+                }
+
+            case "2":
+                {
+                    loanService.RejectLoan(
+                        loan.Id,
+                        currentAdmin,
+                        comment);
+
+                    Console.WriteLine("Loan Rejected!");
+                    break;
+                }
+
+            case "3":
+                {
+                    loanService.SetPending(
+                        loan.Id,
+                        currentAdmin,
+                        comment);
+
+                    Console.WriteLine("Loan Remains Pending!");
+                    break;
+                }
+
+            default:
+                Console.WriteLine("Invalid Option!");
+                break;
         }
     }
     /// <summary>

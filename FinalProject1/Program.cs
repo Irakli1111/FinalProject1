@@ -8,14 +8,24 @@ AuthService authService = new AuthService();
 BankService bankService = new BankService();
 RegistrationService registrationService = new RegistrationService();
 RolesService roleService = new RolesService();
-AdminPanelService adminPanel = new AdminPanelService(authService,roleService,bankService);
+LoanService loanService = new LoanService();
+AdminPanelService adminPanel = new AdminPanelService(authService,roleService,bankService, loanService);
 GuestPanelService guestPanel = new GuestPanelService();
 await roleService.SyncUsers(authService.users.Select(u => u.Username!));
 
 BankCard? selectedCard = null;
 
-List<string> transactionHistory = new();
-Dictionary<Guid, decimal> activeLoans = new();
+List<ActivityRecord> transactionHistory = new();
+
+void LogActivity(string username, string action)
+{
+    transactionHistory.Add(new ActivityRecord
+    {
+        Username = username,
+        Action = action,
+        Date = DateTime.Now
+    });
+}
 
 bool isRunning = true;
 
@@ -25,16 +35,52 @@ string ReadText(string message)
     return Console.ReadLine() ?? "";
 }
 
+string ReadRequired(string message)
+{
+    while (true)
+    {
+        string value = ReadText(message).Trim();
+
+        if (!string.IsNullOrWhiteSpace(value))
+            return value;
+
+        Console.WriteLine("Input Cannot Be Empty!");
+    }
+}
+void ViewUserHistory(string username)
+{
+    Console.WriteLine("\n My Activity History: ");
+
+    var history = transactionHistory
+        .Where(x => x.Username == username)
+        .OrderByDescending(x => x.Date)
+        .ToList();
+
+    if (history.Count == 0)
+    {
+        Console.WriteLine("No Activity Found!");
+        return;
+    }
+
+    foreach (var activity in history)
+    {
+        Console.WriteLine("--------------------------------");
+        Console.WriteLine($"Date: {activity.Date:dd/MM/yyyy HH:mm:ss}");
+        Console.WriteLine($"Action: {activity.Action}");
+    }
+}
 decimal ReadAmount(string message)
 {
     while (true)
     {
-        if (decimal.TryParse(ReadText(message), out decimal amount)&& amount > 0)
+        if (decimal.TryParse(
+            ReadText(message),
+            out decimal amount) && amount > 0)
         {
             return amount;
         }
 
-        Console.WriteLine("Enter a valid positive amount!");
+        Console.WriteLine("Enter A Valid Positive Amount!");
     }
 }
 
@@ -42,7 +88,9 @@ Guid ReadCardId(string message)
 {
     while (true)
     {
-        if (Guid.TryParse(ReadText(message), out Guid id))
+        if (Guid.TryParse(
+            ReadText(message),
+            out Guid id))
         {
             return id;
         }
@@ -51,9 +99,16 @@ Guid ReadCardId(string message)
     }
 }
 
-async Task ChooseCard()
+async Task ChooseCard(string username)
 {
-    var cards = await bankService.GetAllCards();
+    var allCards = await bankService.GetAllCards();
+
+    var cards = allCards
+        .Where(c => string.Equals(
+            c.HolderName,
+            username,
+            StringComparison.OrdinalIgnoreCase))
+        .ToList();
 
     if (cards.Count == 0)
     {
@@ -61,21 +116,33 @@ async Task ChooseCard()
         return;
     }
 
-    Console.WriteLine("\nYour Cards:");
+    Console.WriteLine("\n Your Cards:");
 
     foreach (var card in cards)
     {
-        Console.WriteLine($"Card Type: {card.GetType().Name}, ID: {card.Id}, Number: {card.CardNumber}, Holder: {card.HolderName}, Balance: {card.Balance}");
+        Console.WriteLine("--------------------------------");
+        Console.WriteLine($"Card Type: {card.GetType().Name}");
+        Console.WriteLine($"ID: {card.Id}");
+        Console.WriteLine($"Number: {card.CardNumber}");
+        Console.WriteLine($"Holder: {card.HolderName}");
+        Console.WriteLine($"Balance: {card.Balance}");
     }
 
     Guid id = ReadCardId("Enter Card ID: ");
 
-    selectedCard = await bankService.GetCardById(id);
+    selectedCard = cards.FirstOrDefault(c => c.Id == id);
 
-    Console.WriteLine(selectedCard is not null? "Card Selected Successfully!": "Card Not Found!");
+    if (selectedCard is not null)
+    {
+        Console.WriteLine("Card Selected Successfully!");
+        LogActivity(username, $"Selected Card: {id}");
+    }
+    else
+    {
+        Console.WriteLine("Card Not Found!");
+    }
 }
-
-async Task AddCard()
+async Task AddCard(string username)
 {
     Console.WriteLine("\nChoose Card Type:");
     Console.WriteLine("1. Debit Card");
@@ -90,27 +157,32 @@ async Task AddCard()
         return;
     }
 
-    string pin = ReadText("Enter PIN: ");
-    string number = ReadText("Enter Card Number: ");
-    string holder = ReadText("Enter Holder Name: ");
+    string pin = ReadRequired("Enter PIN: ");
+    string number = ReadRequired("Enter Card Number: ");
+    string holder = ReadRequired("Enter Holder Name: ");
 
     DateOnly expiration;
 
     while (!DateOnly.TryParse(
         ReadText("Enter Expiration Date (yyyy-MM-dd): "),
-        out expiration))
+        out expiration) ||
+        expiration <= DateOnly.FromDateTime(DateTime.Today))
     {
-        Console.WriteLine("Invalid Date!");
+        Console.WriteLine("Invalid Expiration Date!");
     }
 
-    decimal balance = 0;
+    decimal balance;
 
     while (true)
     {
-        if (decimal.TryParse(ReadText("Enter Initial Balance: "), out balance)&& balance >= 0)
+        if (decimal.TryParse(
+            ReadText("Enter Initial Balance: "),
+            out balance) && balance >= 0)
+        {
             break;
+        }
 
-        Console.WriteLine("Enter a valid balance!");
+        Console.WriteLine("Enter A Valid Balance!");
     }
 
     BankCard card;
@@ -118,25 +190,35 @@ async Task AddCard()
     switch (type)
     {
         case "1":
-            card = new DebitCard(pin, number, expiration, holder, balance);
+            card = new DebitCard(
+                pin, number, expiration, holder, balance);
             break;
+
         case "2":
-            card = new PlusCard(pin, number, expiration, holder, balance);
+            card = new PlusCard(
+                pin, number, expiration, holder, balance);
             break;
+
         default:
             decimal limit = ReadAmount("Enter Credit Limit: ");
-            card = new CreditCard(pin, number, expiration, holder, balance, limit);
+
+            card = new CreditCard(
+                pin, number, expiration, holder, balance, limit);
             break;
     }
 
     await bankService.AddCard(card);
 
-    transactionHistory.Add($"Card Created: {card.Id}, Initial Balance: {balance}");
+    LogActivity(
+        username,
+        $"Created Card: {card.Id}, Initial Balance: {balance:C}");
+
+    Console.WriteLine("Card Added Successfully!");
 }
 
-async Task RemoveCard()
+async Task RemoveCard(string username)
 {
-    Guid id = ReadCardId("Enter Card ID to Remove: ");
+    Guid id = ReadCardId("Enter Card ID To Remove: ");
 
     bool result = await bankService.RemoveCard(id);
 
@@ -145,9 +227,13 @@ async Task RemoveCard()
         if (selectedCard?.Id == id)
             selectedCard = null;
 
-        activeLoans.Remove(id);
+        LogActivity(username, $"Removed Card: {id}");
 
-        transactionHistory.Add($"Card Removed: {id}");
+        Console.WriteLine("Card Removed Successfully!");
+    }
+    else
+    {
+        Console.WriteLine("Card Not Found!");
     }
 }
 
@@ -155,11 +241,190 @@ bool CheckSelectedCard()
 {
     if (selectedCard is null)
     {
-        Console.WriteLine("Please Choose a Card First!");
+        Console.WriteLine("Please Choose A Card First!");
         return false;
     }
 
     return true;
+}
+
+void RequestLoan(string username)
+{
+    if (!CheckSelectedCard())
+        return;
+
+    decimal amount = ReadAmount("Enter Loan Amount: ");
+
+    int years;
+
+    while (true)
+    {
+        if (int.TryParse(
+            ReadText("Enter Loan Duration (Years): "),
+            out years) && years > 0 && years <= 30)
+        {
+            break;
+        }
+
+        Console.WriteLine("Enter A Valid Duration (1-30 Years)!");
+    }
+
+    decimal income = ReadAmount(
+        "Enter Your Monthly Income: ");
+
+    Loan loan = loanService.CreateLoan(
+        username,
+        selectedCard!.Id,
+        amount,
+        years,
+        income);
+
+    Console.WriteLine("\n========== LOAN CALCULATION ==========");
+
+    Console.WriteLine($"Loan ID: {loan.Id}");
+    Console.WriteLine($"Requested Amount: {loan.Amount:C}");
+    Console.WriteLine($"Duration: {loan.Years} Years");
+    Console.WriteLine($"Interest Rate: {loan.InterestRate}%");
+    Console.WriteLine($"Monthly Payment: {loan.MonthlyPayment:C}");
+    Console.WriteLine($"Total Repayment: {loan.TotalRepayment:C}");
+
+    Console.WriteLine(
+        loan.IsGoodForUser()
+            ? "This Loan Appears Affordable Based On Your Income."
+            : "Warning! This Loan May Be Too Expensive For Your Income.");
+
+    Console.WriteLine("\nLoan Request Submitted!");
+    Console.WriteLine("Status: Pending Admin Approval.");
+
+    LogActivity(
+        username,
+        $"Requested Loan: {amount:C}, Loan ID: {loan.Id}");
+}
+
+void ViewUserLoans(string username)
+{
+    var userLoans = loanService.GetUserLoans(username);
+
+    if (userLoans.Count == 0)
+    {
+        Console.WriteLine("You Have No Loan Requests!");
+        return;
+    }
+
+    Console.WriteLine("\n========== YOUR LOANS ==========");
+
+    foreach (Loan loan in userLoans)
+    {
+        Console.WriteLine("--------------------------------");
+        Console.WriteLine($"Loan ID: {loan.Id}");
+        Console.WriteLine($"Card ID: {loan.CardId}");
+        Console.WriteLine($"Amount: {loan.Amount:C}");
+        Console.WriteLine($"Duration: {loan.Years} Years");
+        Console.WriteLine($"Interest: {loan.InterestRate}%");
+        Console.WriteLine($"Monthly Payment: {loan.MonthlyPayment:C}");
+        Console.WriteLine($"Total Repayment: {loan.TotalRepayment:C}");
+        Console.WriteLine($"Remaining: {loan.RemainingAmount:C}");
+        Console.WriteLine($"Status: {loan.Status}");
+        Console.WriteLine(
+            $"Requested: {loan.RequestedAt:dd/MM/yyyy HH:mm:ss}");
+
+        if (loan.DecisionAt.HasValue)
+        {
+            Console.WriteLine(
+                $"Decision Date: {loan.DecisionAt:dd/MM/yyyy HH:mm:ss}");
+
+            Console.WriteLine($"Reviewed By: {loan.ReviewedBy}");
+            Console.WriteLine($"Admin Comment: {loan.AdminComment}");
+        }
+
+        if (loan.Status == LoanStatus.Accepted &&
+            loan.RemainingAmount == 0)
+        {
+            Console.WriteLine("Loan Fully Paid!");
+        }
+    }
+
+    Console.WriteLine("--------------------------------");
+}
+
+void RepayLoan(string username)
+{
+    if (!CheckSelectedCard())
+        return;
+
+    var userLoans = loanService.GetUserLoans(username)
+        .Where(l =>
+            l.CardId == selectedCard!.Id &&
+            l.Status == LoanStatus.Accepted &&
+            l.RemainingAmount > 0)
+        .ToList();
+
+    if (userLoans.Count == 0)
+    {
+        Console.WriteLine("No Accepted Loans For This Card!");
+        return;
+    }
+
+    Console.WriteLine("\nYour Accepted Loans:");
+
+    foreach (Loan loan in userLoans)
+    {
+        Console.WriteLine("--------------------------------");
+        Console.WriteLine($"Loan ID: {loan.Id}");
+        Console.WriteLine($"Remaining: {loan.RemainingAmount:C}");
+    }
+
+    Console.Write("Enter Loan ID: ");
+
+    if (!Guid.TryParse(Console.ReadLine(), out Guid loanId))
+    {
+        Console.WriteLine("Invalid Loan ID!");
+        return;
+    }
+
+    Loan? selectedLoan = userLoans.FirstOrDefault(
+        l => l.Id == loanId);
+
+    if (selectedLoan is null)
+    {
+        Console.WriteLine("Loan Not Found!");
+        return;
+    }
+
+    decimal amount = ReadAmount("Enter Repayment Amount: ");
+
+    if (amount > selectedLoan.RemainingAmount)
+    {
+        Console.WriteLine("Amount Exceeds Remaining Loan!");
+        return;
+    }
+
+    if (selectedCard!.Balance < amount)
+    {
+        Console.WriteLine("Insufficient Balance!");
+        return;
+    }
+
+    bool success = loanService.RepayLoan(loanId, amount);
+
+    if (!success)
+    {
+        Console.WriteLine("Loan Repayment Failed!");
+        return;
+    }
+
+    selectedCard.Balance -= amount;
+
+    LogActivity(
+        username,
+        $"Loan Repayment: {amount:C}, Loan ID: {loanId}");
+
+    Console.WriteLine("Loan Payment Successful!");
+    Console.WriteLine(
+        $"Remaining Loan: {selectedLoan.RemainingAmount:C}");
+
+    if (selectedLoan.RemainingAmount == 0)
+        Console.WriteLine("Congratulations! Loan Fully Paid!");
 }
 
 while (isRunning)
@@ -380,10 +645,7 @@ while (isRunning)
                         case "0":
                             if (roleService.IsAdmin(username))
                             {
-                                await adminPanel.ShowAdminPanel(
-                                    transactionHistory,
-                                    activeLoans,
-                                    username);
+                                await adminPanel.ShowAdminPanel(transactionHistory, username);
                             }
                             else
                             {
@@ -391,81 +653,109 @@ while (isRunning)
                             }
                             break;
                         case "1":
-                            await AddCard();
+                            await AddCard(username);
                             break;
                         case "2":
-                            await RemoveCard();
+                            await RemoveCard(username);
                             break;
                         case "3":
-                            await ChooseCard();
+                            await ChooseCard(username);
                             break;
                         case "4":
                             if (CheckSelectedCard())
                                 selectedCard!.Print();
                             break;
                         case "5":
-                            if (CheckSelectedCard())
-                            {
-                                Console.WriteLine($"Expiration Date: {selectedCard!.ExpirationDate}");
+                            if (!CheckSelectedCard())
+                                break;
 
-                                Console.WriteLine(selectedCard.ExpirationDate < DateOnly.FromDateTime(DateTime.Today)? "Card Expired!" : "Card Is Not Expired!");
-                            }
+                            Console.WriteLine(
+                                $"Expiration Date: {selectedCard!.ExpirationDate}");
+
+                            Console.WriteLine(
+                                selectedCard.ExpirationDate <
+                                DateOnly.FromDateTime(DateTime.Today)
+                                    ? "Card Expired!"
+                                    : "Card Is Not Expired!");
+
+                            LogActivity(
+                                username,
+                                $"Checked Card Expiration: {selectedCard.Id}");
                             break;
                         case "6":
-                            if (CheckSelectedCard())
+                            if (!CheckSelectedCard())
+                                break;
+
+                            decimal depositAmount = ReadAmount("Deposit Amount: ");
+
+                            bool depositSuccess = await bankService.Deposit(
+                                selectedCard!.Id,
+                                depositAmount);
+
+                            if (depositSuccess)
                             {
-                                decimal amount = ReadAmount("Deposit Amount: ");
+                                LogActivity(username,
+                                    $"Deposit: {depositAmount:C}, Card: {selectedCard.Id}");
 
-                                bool success = await bankService.Deposit(selectedCard!.Id, amount);
-
-                                if (success)
-                                {
-                                    transactionHistory.Add($"Deposit: {amount}, Card: {selectedCard.Id}");
-                                }
+                                Console.WriteLine("Deposit Successful!");
                             }
+
                             break;
                         case "7":
-                            if (CheckSelectedCard())
+                            if (!CheckSelectedCard())
+                                break;
+
+                            decimal Withdrawamount = ReadAmount("Withdraw Amount: ");
+
+                            bool Withdrawsuccess = await bankService.Withdraw(
+                                selectedCard!.Id,
+                                Withdrawamount);
+
+                            if (Withdrawsuccess)
                             {
-                                decimal amount = ReadAmount("Withdraw Amount: ");
+                                LogActivity(
+                                    username,
+                                    $"Withdraw: {Withdrawamount:C}, Card: {selectedCard.Id}");
 
-                                bool success = await bankService.Withdraw(selectedCard!.Id, amount);
-
-                                if (success)
-                                {
-                                    transactionHistory.Add($"Withdraw: {amount}, Card: {selectedCard.Id}");
-                                }
+                                Console.WriteLine("Withdrawal Successful!");
+                            }
                             break;
                         case "8":
-                            if (CheckSelectedCard())
+                            if (!CheckSelectedCard())
+                                break;
+
+                            decimal Paymentamount = ReadAmount("Payment Amount: ");
+
+                            bool Paymentsuccess = await bankService.Payment(selectedCard!.Id, Paymentamount);
+
+                            if (Paymentsuccess)
                             {
-                                decimal amount = ReadAmount("Payment Amount: ");
+                                LogActivity(
+                                    username,
+                                    $"Payment: {Paymentamount:C}, Card: {selectedCard.Id}");
 
-                                bool success = await bankService.Payment(selectedCard!.Id, amount);
-
-                                if (success)
-                                {
-                                    transactionHistory.Add($"Payment: {amount}, Card: {selectedCard.Id}");
-                                }
+                                Console.WriteLine("Payment Successful!");
                             }
                             break;
                         case "9":
                             if (!CheckSelectedCard())
                                 break;
 
-                            decimal transferAmount = ReadAmount("Enter Transfer Amount: ");
+                            decimal transferAmount = ReadAmount(
+                                "Enter Transfer Amount: ");
 
-                            Guid targetCardId = ReadCardId("Enter Destination Card ID: ");
+                            Guid targetCardId = ReadCardId(
+                                "Enter Destination Card ID: ");
 
-                            bool transferSuccess = await bankService.Transfer(
-                                selectedCard!.Id,
-                                targetCardId,
-                                transferAmount);
+                            bool success = await bankService.Transfer(selectedCard!.Id, targetCardId, transferAmount);
 
-                            if (transferSuccess)
+                            if (success)
                             {
-                                transactionHistory.Add(
-                                    $"Transfer: {transferAmount}, From: {selectedCard.Id}, To: {targetCardId}");
+                                LogActivity(
+                                    username,
+                                    $"Transfer: {transferAmount:C}, From: {selectedCard.Id}, To: {targetCardId}");
+
+                                Console.WriteLine("Transfer Successful!");
                             }
 
                             break;
@@ -483,52 +773,13 @@ while (isRunning)
                             }
                             break;
                         case "11":
-                            if (CheckSelectedCard())
-                            {
-                                decimal amount = ReadAmount("Loan Amount: ");
-
-                                bool success = await bankService.LoanRequest(selectedCard!.Id, amount);
-
-                                if (success)
-                                {
-                                    if (!activeLoans.ContainsKey(selectedCard.Id))
-                                    {
-                                        activeLoans[selectedCard.Id] = 0;
-                                    }
+                            RequestLoan(username);
                             break;
                         case "12":
-                            if (activeLoans.Count == 0)
-                            {
-                                Console.WriteLine("No Active Loans!");
-                            }
+                            ViewUserLoans(username);
                             break;
                         case "13":
-                            if (CheckSelectedCard())
-                            {
-                                if (!activeLoans.TryGetValue(selectedCard!.Id, out decimal loan) || loan <= 0)
-                                {
-                                    Console.WriteLine("No Active Loan For This Card!");
-                                    break;
-                                }
-
-                                Console.WriteLine($"Remaining Loan: {loan}");
-
-                                decimal amount = ReadAmount("Enter Repayment Amount: ");
-
-                                if (amount > loan)
-                                {
-                                    Console.WriteLine("Amount Exceeds Remaining Loan!");
-                                    break;
-                                }
-
-                                    break;
-                                }
-                                }
-
-                                transactionHistory.Add($"Loan Repayment: {amount}, Card: {selectedCard.Id}");
-
-                                Console.WriteLine("Loan Payment Successful!");
-                            }
+                            RepayLoan(username);
                             break;
                         case "14":
                             if (CheckSelectedCard())
@@ -536,28 +787,81 @@ while (isRunning)
                                 Console.WriteLine($"Current Balance: {selectedCard!.Balance}");
                             }
                             break;
-                            }
+                        case "15":
+                            ViewUserHistory(username);
+                            break;
+                        case "16":
+                            {
+                                string newPassword = ReadText(
+                                    "Enter New Password: ");
 
-                                Console.WriteLine(updated? "Password Updated Successfully!" : "Account Update Failed!");
+                                if (string.IsNullOrWhiteSpace(newPassword) ||
+                                    newPassword.Length < 8)
+                                {
+                                    Console.WriteLine(
+                                        "Password Must Be At Least 8 Characters!");
+                                    break;
+                                }
+
+                                bool updated = await authService.UpdateAccount(
+                                    username,
+                                    newPassword);
+
+                                Console.WriteLine(
+                                    updated
+                                        ? "Password Updated Successfully!"
+                                        : "Account Update Failed!");
+
+                                if (updated)
+                                {
+                                    LogActivity(
+                                        username,
+                                        "Updated Account Password");
+                                }
 
                                 break;
                             }
                         case "17":
+                            Console.Write("Are You Sure You Want To Delete Your Account? (yes/no): ");
+
+                            string confirmation = ReadText("").Trim();
+
+                            if (!confirmation.Equals(
+                                "yes",
+                                StringComparison.OrdinalIgnoreCase))
                             {
-                                bool deleted = await authService.DeleteAccount(username);
-
-                                Console.WriteLine(deleted? "Account Deleted!": "User Not Found!");
-
-                                    loggedIn = false;
-                                    selectedCard = null;
-                                }
-
+                                Console.WriteLine("Account Deletion Cancelled!");
                                 break;
+                            }
+
+                            bool deleted = await authService.DeleteAccount(
+                                username);
+
+                            if (deleted)
+                            {
+                                LogActivity(
+                                    username,
+                                    "Deleted Account");
+
+                                Console.WriteLine("Account Deleted!");
+
+                                loggedIn = false;
+                                selectedCard = null;
+                            }
+                            else
+                            {
+                                Console.WriteLine("User Not Found!");
+                            }
+
+                            break;
                         case "18":
+                            {
+                            LogActivity(username, "Logged Out");
                             loggedIn = false;
                             selectedCard = null;
                             Console.WriteLine("Logged Out!");
                             break;
+                            }
 
                         default:
                             Console.WriteLine("Invalid Choice! Try Again.");
@@ -578,5 +882,6 @@ while (isRunning)
             break;
     }
 }
+
 
 #endregion
