@@ -235,8 +235,6 @@ internal class AdminPanelService
 
         foreach (var loan in activeLoans)
         {
-            Console.WriteLine($"Card ID: {loan.Key}");
-            Console.WriteLine($"Remaining Loan: {loan.Value}");
             Console.WriteLine("--------------------------------");
         }
     }

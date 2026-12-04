@@ -143,9 +143,7 @@ async Task RemoveCard()
     if (result)
     {
         if (selectedCard?.Id == id)
-        {
             selectedCard = null;
-        }
 
         activeLoans.Remove(id);
 
@@ -437,7 +435,6 @@ while (isRunning)
                                 {
                                     transactionHistory.Add($"Withdraw: {amount}, Card: {selectedCard.Id}");
                                 }
-                            }
                             break;
                         case "8":
                             if (CheckSelectedCard())
@@ -498,24 +495,11 @@ while (isRunning)
                                     {
                                         activeLoans[selectedCard.Id] = 0;
                                     }
-
-                                    activeLoans[selectedCard.Id] += amount;
-
-                                    transactionHistory.Add($"Loan Received: {amount}, Card: {selectedCard.Id}");
-                                }
-                            }
                             break;
                         case "12":
                             if (activeLoans.Count == 0)
                             {
                                 Console.WriteLine("No Active Loans!");
-                            }
-                            else
-                            {
-                                foreach (var loan in activeLoans)
-                                {
-                                    Console.WriteLine($"Card ID: {loan.Key}, Loan Amount: {loan.Value}");
-                                }
                             }
                             break;
                         case "13":
@@ -537,18 +521,8 @@ while (isRunning)
                                     break;
                                 }
 
-                                if (selectedCard.Balance < amount)
-                                {
-                                    Console.WriteLine("Insufficient Balance!");
                                     break;
                                 }
-
-                                selectedCard.Balance -= amount;
-                                activeLoans[selectedCard.Id] -= amount;
-
-                                if (activeLoans[selectedCard.Id] == 0)
-                                {
-                                    activeLoans.Remove(selectedCard.Id);
                                 }
 
                                 transactionHistory.Add($"Loan Repayment: {amount}, Card: {selectedCard.Id}");
@@ -562,26 +536,7 @@ while (isRunning)
                                 Console.WriteLine($"Current Balance: {selectedCard!.Balance}");
                             }
                             break;
-                        case "15":
-                            if (transactionHistory.Count == 0)
-                            {
-                                Console.WriteLine("No Transaction History!");
                             }
-                            else
-                            {
-                                Console.WriteLine("\n Bank History: ");
-
-                                foreach (string transaction in transactionHistory)
-                                {
-                                    Console.WriteLine(transaction);
-                                }
-                            }
-                            break;
-                        case "16":
-                            {
-                                string newPassword = ReadText("Enter New Password: ");
-
-                                bool updated = await authService.UpdateAccount( username, newPassword);
 
                                 Console.WriteLine(updated? "Password Updated Successfully!" : "Account Update Failed!");
 
@@ -593,14 +548,11 @@ while (isRunning)
 
                                 Console.WriteLine(deleted? "Account Deleted!": "User Not Found!");
 
-                                if (deleted)
-                                {
                                     loggedIn = false;
                                     selectedCard = null;
                                 }
 
                                 break;
-                            }
                         case "18":
                             loggedIn = false;
                             selectedCard = null;
